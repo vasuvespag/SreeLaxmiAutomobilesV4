@@ -1,0 +1,25 @@
+import {NextResponse} from 'next/server';
+import {ObjectId} from 'mongodb';
+import {getDb} from '@/lib/db';import {getSession} from '@/lib/auth';import {moduleById} from '@/lib/modules';
+export const runtime='nodejs';
+async function authorize(){return await getSession();}
+export async function GET(req:Request,{params}:{params:Promise<{module:string}>}){
+ const session=await authorize();if(!session)return NextResponse.json({error:'Unauthorized'},{status:401});
+ const {module}=await params;if(!moduleById(module)||module==='dashboard')return NextResponse.json({error:'Unknown module'},{status:404});
+ const u=new URL(req.url);const q=(u.searchParams.get('q')||'').trim();const limit=Math.min(Number(u.searchParams.get('limit')||100),250);const page=Math.max(Number(u.searchParams.get('page')||1),1);
+ const filter:any={};if(q){const safe=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');filter.$or=[{title:{$regex:safe,$options:'i'}},{customer:{$regex:safe,$options:'i'}},{supplier:{$regex:safe,$options:'i'}},{reference:{$regex:safe,$options:'i'}},{notes:{$regex:safe,$options:'i'}}];}
+ const db=await getDb();const c=db.collection(`module_${module}`);const [items,total]=await Promise.all([c.find(filter).sort({updatedAt:-1}).skip((page-1)*limit).limit(limit).toArray(),c.countDocuments(filter)]);
+ return NextResponse.json({items:items.map(x=>({...x,_id:String(x._id)})),total,page,limit});
+}
+export async function POST(req:Request,{params}:{params:Promise<{module:string}>}){
+ const s=await authorize();if(!s)return NextResponse.json({error:'Unauthorized'},{status:401});const {module}=await params;if(!moduleById(module)||module==='dashboard')return NextResponse.json({error:'Unknown module'},{status:404});
+ const body=await req.json().catch(()=>null);if(!body||typeof body!=='object')return NextResponse.json({error:'Invalid record'},{status:400});
+ const { _id,...data }=body;const now=new Date();const record={...data,createdAt:now,updatedAt:now,createdBy:s.username};const db=await getDb();const result=await db.collection(`module_${module}`).insertOne(record);return NextResponse.json({item:{...record,_id:String(result.insertedId)}},{status:201});
+}
+export async function PATCH(req:Request,{params}:{params:Promise<{module:string}>}){
+ const s=await authorize();if(!s)return NextResponse.json({error:'Unauthorized'},{status:401});const {module}=await params;if(!moduleById(module)||module==='dashboard')return NextResponse.json({error:'Unknown module'},{status:404});
+ const body=await req.json().catch(()=>null);if(!body?._id||!ObjectId.isValid(body._id))return NextResponse.json({error:'Valid record ID required'},{status:400});const {_id,...data}=body;delete data.createdAt;delete data.createdBy;const db=await getDb();const result=await db.collection(`module_${module}`).findOneAndUpdate({_id:new ObjectId(_id)},{$set:{...data,updatedAt:new Date(),updatedBy:s.username}},{returnDocument:'after'});if(!result)return NextResponse.json({error:'Record not found'},{status:404});return NextResponse.json({item:{...result,_id:String(result._id)}});
+}
+export async function DELETE(req:Request,{params}:{params:Promise<{module:string}>}){
+ const s=await authorize();if(!s)return NextResponse.json({error:'Unauthorized'},{status:401});const {module}=await params;if(!moduleById(module)||module==='dashboard')return NextResponse.json({error:'Unknown module'},{status:404});const id=new URL(req.url).searchParams.get('id');if(!id||!ObjectId.isValid(id))return NextResponse.json({error:'Valid record ID required'},{status:400});const db=await getDb();const result=await db.collection(`module_${module}`).deleteOne({_id:new ObjectId(id)});return NextResponse.json({deleted:result.deletedCount===1},{status:result.deletedCount?200:404});
+}
