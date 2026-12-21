@@ -8,7 +8,14 @@ export async function GET(req:Request,{params}:{params:Promise<{module:string}>}
  const {module}=await params;if(!moduleById(module)||module==='dashboard')return NextResponse.json({error:'Unknown module'},{status:404});
  const u=new URL(req.url);const q=(u.searchParams.get('q')||'').trim();const limit=Math.min(Number(u.searchParams.get('limit')||100),250);const page=Math.max(Number(u.searchParams.get('page')||1),1);
  const filter:any={};if(q){const safe=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');filter.$or=[{title:{$regex:safe,$options:'i'}},{customer:{$regex:safe,$options:'i'}},{supplier:{$regex:safe,$options:'i'}},{reference:{$regex:safe,$options:'i'}},{notes:{$regex:safe,$options:'i'}}];}
- const db=await getDb();const c=db.collection(`module_${module}`);const [items,total]=await Promise.all([c.find(filter).sort({updatedAt:-1}).skip((page-1)*limit).limit(limit).toArray(),c.countDocuments(filter)]);
+ const db=await getDb();
+ if(module==='retread'){
+  const active=await db.collection('retread_price_lists').findOne({status:'active'},{sort:{importedAt:-1}});
+  const rows=(active?.rows||[]).map((r:any,i:number)=>({...r,_id:`${String(active._id)}-${i}`,title:`${r.tyreSize}${r.pattern?` · ${r.pattern}`:''}`,amount:Number(r.netRate),date:active.effectiveDate,status:'Active',supplier:active.supplier,priceBasis:'netRate'}));
+  const filtered=q?rows.filter((r:any)=>[r.tyreSize,r.pattern,r.category,r.supplier].some((v:any)=>String(v||'').toLowerCase().includes(q.toLowerCase()))):rows;
+  return NextResponse.json({items:filtered.slice((page-1)*limit,page*limit),total:filtered.length,page,limit,priceBasis:'netRate'});
+ }
+ const c=db.collection(`module_${module}`);const [items,total]=await Promise.all([c.find(filter).sort({updatedAt:-1}).skip((page-1)*limit).limit(limit).toArray(),c.countDocuments(filter)]);
  return NextResponse.json({items:items.map(x=>({...x,_id:String(x._id)})),total,page,limit});
 }
 export async function POST(req:Request,{params}:{params:Promise<{module:string}>}){
