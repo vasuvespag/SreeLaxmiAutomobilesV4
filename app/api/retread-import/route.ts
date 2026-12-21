@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     const db = await getDb();
 
     if (body.action === 'extract') {
-      const document = await db.collection('documents').findOne({ pathname: body.pathname, module: 'retread' });
+      const document = await db.collection('documents').findOne({ pathname: body.pathname, module: { $in: ['retread', 'price-lists'] } });
       if (!document) return NextResponse.json({ error: 'Uploaded retreading PDF was not found in document records.' }, { status: 404 });
       if (!String(document.fileName || '').toLowerCase().endsWith('.pdf')) return NextResponse.json({ error: 'Retreading extraction currently supports PDF files.' }, { status: 415 });
       const blob = await get(body.pathname, { access: 'private' });
