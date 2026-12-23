@@ -1,5 +1,5 @@
-declare module 'pdf-parse' {
-  interface PDFParseResult { text: string; numpages: number; info?: unknown; }
-  function pdfParse(data: Buffer | Uint8Array): Promise<PDFParseResult>;
-  export = pdfParse;
+declare module 'pdf-parse/lib/pdf-parse.js' {
+  import pdfParse from 'pdf-parse';
+
+  export default pdfParse;
 }

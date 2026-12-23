@@ -18,9 +18,7 @@ function parseRows(text: string) {
 
   for (const m of normalized.matchAll(rowPattern)) {
     const sno = Number(m[1]);
-
     const size = m[2].replace(/\s*[xX]\s*/, ' × ');
-
     const segment = m[3].replace(/\s+/g, ' ').trim();
 
     const values = [
@@ -90,10 +88,11 @@ export async function POST(req: Request) {
 
     // EXTRACT PDF
     if (body.action === 'extract') {
+      // Support both existing retread documents and documents
+      // uploaded through the price-lists module.
       const document = await db.collection('documents').findOne({
-  pathname: body.pathname,
-  module: { $in: ['retread', 'price-lists'] }
-
+        pathname: body.pathname,
+        module: { $in: ['retread', 'price-lists'] }
       });
 
       if (!document) {
@@ -120,6 +119,7 @@ export async function POST(req: Request) {
         );
       }
 
+      // Retrieve private Blob file
       const blob = await get(body.pathname, {
         access: 'private'
       });
@@ -142,9 +142,9 @@ export async function POST(req: Request) {
 
       const pdfBuffer = Buffer.concat(chunks);
 
-      // Dynamically load PDF parser.
-      // Do not import pdf-parse at module level.
-      const pdfModule = await import('pdf-parse');
+      // Import the PDF parser implementation directly.
+      // This avoids loading the package's debug/test entry point.
+      const pdfModule = await import('pdf-parse/lib/pdf-parse.js');
       const pdf = pdfModule.default;
 
       const parsed = await pdf(pdfBuffer);
