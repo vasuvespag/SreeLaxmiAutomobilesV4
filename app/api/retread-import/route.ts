@@ -75,16 +75,29 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json().catch(() => null);
+    
+const body = await req.json().catch(() => null);
 
-    if (!body || typeof body.pathname !== 'string') {
-      return NextResponse.json(
-        { error: 'A private Blob pathname is required.' },
-        { status: 400 }
-      );
-    }
+if (!body || typeof body.action !== 'string') {
+  return NextResponse.json(
+    { error: 'A valid import action is required.' },
+    { status: 400 }
+  );
+}
 
-    const db = await getDb();
+const db = await getDb();
+
+// Only PDF extraction requires a Blob pathname.
+if (
+  body.action === 'extract' &&
+  (typeof body.pathname !== 'string' || !body.pathname.trim())
+) {
+  return NextResponse.json(
+    { error: 'A private Blob pathname is required.' },
+    { status: 400 }
+  );
+}
+
 
     // EXTRACT PDF
     if (body.action === 'extract') {
