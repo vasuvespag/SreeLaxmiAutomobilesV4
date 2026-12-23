@@ -91,8 +91,9 @@ export async function POST(req: Request) {
     // EXTRACT PDF
     if (body.action === 'extract') {
       const document = await db.collection('documents').findOne({
-        pathname: body.pathname,
-        module: 'retread'
+  pathname: body.pathname,
+  module: { $in: ['retread', 'price-lists'] }
+
       });
 
       if (!document) {
